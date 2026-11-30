@@ -4,6 +4,10 @@ Real-time closed-loop speed control of a DC motor on a **Linux PREEMPT_RT kernel
 
 **Pair project — [Rami Dridi](https://github.com/ramidr45) and [Hiba Allah Ghariani](https://github.com/hibaallahghariani)**, electrical engineering, ENIT (Tunis), real-time embedded systems course.
 
+[![Demo video: open loop, closed loop and safety stop on the motor bench](docs/demo_thumb.jpg)](docs/demo.mp4)
+
+**[▶ Watch the demo (2 min)](docs/demo.mp4)**: open loop vs real-time closed loop on the bench, both braked by hand, then the safety stop. Live terminal output zoomed in, French captions.
+
 ![Open loop vs closed loop under braking](docs/comparaison_bo_bf.png)
 
 *Same setpoint, pulley braked by hand. Left: open loop, the duty cycle stays flat and the motor stalls. Right: real-time PID, the duty cycle rises to compensate and the speed returns to the setpoint.*
@@ -362,7 +366,7 @@ Latency measurement in three conditions: `cyclictest/cyclic_mesures.sh`, then `g
 | `plot_erreur/` | `extraire.sh` (awk: scaling, moving average, per-level mean / std), `erreur.gp` |
 | `cyclictest/` | latency measurement script and histogram plot |
 | `moteur_pid/` | `motor_pid.c` (open / closed loop), `motor.gp`, `compare.gp`, `customlib/` (course library, not included) |
-| `docs/` | figures |
+| `docs/` | figures, `demo.mp4` (bench demo video) |
 | `demo.sh`, `etape0_diag.sh` | driver demo in a loop, board diagnostics |
 
 ## Authors
