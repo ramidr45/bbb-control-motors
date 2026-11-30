@@ -8,6 +8,8 @@ Real-time closed-loop speed control of a DC motor on a **Linux PREEMPT_RT kernel
 
 Target: BeagleBone Black (AM335x), Debian 13, Linux 6.12 **PREEMPT_RT**. Everything is compiled natively on the board.
 
+Pair project by **Rami Dridi** and **Hiba Allah Ghariani** (ENIT, real-time embedded systems).
+
 ![Driver validation](docs/validation_module.png)
 
 ## Why it is real-time
@@ -34,6 +36,20 @@ Result: the 50 ms PID loop wakes up at most **367 µs** late on the bench (< 1 %
 | Driver timestamp error on a 10 ms period (PWM loop-back) | ≈ ±120 µs peaks, std 62 µs — the platform latency, not the driver |
 | Control loop (50 ms period) on the bench | wake-up delay ≤ 367 µs, compute time ≈ 1 ms max |
 
+## Closed loop vs open loop on the motor bench
+
+Same setpoint (≈ 40 Hz encoder frequency), pulley braked by hand in both runs:
+
+![Open loop vs closed loop under braking](docs/comparaison_bo_bf.png)
+
+| | Open loop (`-o`) | Closed loop (real-time PID) |
+|---|---|---|
+| Duty cycle when braked | stays at ≈ 45 %: the command ignores the speed drop | rises from ≈ 44 % to 100 % within about 0.7 s |
+| Speed when braked | falls to zero and stays there until the brake is released | the controller fights back up to full duty; this brake was strong enough to stall the motor even at 100 % |
+| Steady state | small offset between setpoint and measure (static map only) | measure on the setpoint, offset removed by the integral term |
+
+**Observed limitation:** braking hard enough to stall the motor drives the PID into saturation (100 %). The integral term keeps accumulating while saturated, so on release the speed overshoots to ≈ 88 Hz before settling back in about 3 s (integral wind-up). An anti-windup scheme (freezing the integral while the output is saturated) is the next improvement.
+
 ## Repository layout
 
 | Folder | Content |
@@ -42,7 +58,7 @@ Result: the 50 ms PID loop wakes up at most **367 µs** late on the bench (< 1 %
 | `test_pwm/` | `pwm_ramp.c`: real-time PWM ramp 10 → 100 % every 100 ms, compares setpoint and driver measurement |
 | `plot_erreur/` | `extraire.sh` (awk: scaling, moving average, per-level mean / std) and `erreur.gp` (gnuplot) |
 | `cyclictest/` | latency measurement in three conditions and histogram plot |
-| `moteur_pid/` | `motor_pid.c`: PID speed loop (setpoint filter, dead zone, safety stop, CSV log) and `motor.gp` |
+| `moteur_pid/` | `motor_pid.c`: PID speed loop with an open-loop mode `-o` (setpoint filter, dead zone, safety stop, CSV log), `motor.gp`, `compare.gp` |
 | `docs/` | 33-page technical guide (French) explaining every source line by line, procedure notes |
 
 ## How it works
@@ -91,8 +107,9 @@ The full step-by-step procedure, the troubleshooting table and the measurements 
 ## Status
 
 - Driver, overlay and loop-back validation: done.
-- PID loop: working at low speed on the bench; full-range tests pending a separate 5 V supply for the board (the motor disturbed the board's supply and its microSD access).
+- Real-time PID loop: validated on the bench around 40 Hz, including the braking test above (open loop vs closed loop).
+- Next steps: anti-windup, full-speed-range tests with a separate 5 V supply for the board (the motor once disturbed the board's supply and its microSD access).
 
-## Author
+## Authors
 
-Rami Dridi — electrical engineering, ENIT (Tunis). Course project: real-time embedded systems.
+Pair project — **Rami Dridi** and **Hiba Allah Ghariani**, electrical engineering, ENIT (Tunis). Course: real-time embedded systems.
