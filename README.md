@@ -1,14 +1,28 @@
 # Real-time DC motor control on BeagleBone Black
 
-Closed-loop speed control of a DC motor under embedded Linux, built in three validated stages:
+Real-time closed-loop speed control of a DC motor on a **Linux PREEMPT_RT kernel**, built in three validated stages:
 
 1. **Acquisition** — a Linux **platform driver** timestamps every edge of an incremental encoder on P9_11 and exports the period through `/proc/SpeedM_dev`. The hardware is described by a **device-tree overlay**.
 2. **Validation** — without the motor, a PWM ramp generated on P9_14 is looped back into P9_11 so the driver is measured against a known signal; **cyclictest** quantifies the board's own latency.
-3. **Control** — on the motor test bench, a potentiometer sets the speed, the driver measures it, and a PID running in a `SCHED_FIFO` thread drives an L298N bridge.
+3. **Control** — on the motor test bench, a potentiometer sets the speed, the driver measures it, and a **real-time PID** running in a `SCHED_FIFO` thread drives an L298N bridge.
 
 Target: BeagleBone Black (AM335x), Debian 13, Linux 6.12 **PREEMPT_RT**. Everything is compiled natively on the board.
 
 ![Driver validation](docs/validation_module.png)
+
+## Why it is real-time
+
+Real-time here means a **bounded, measured worst-case delay**, obtained by combining a real-time kernel with real-time scheduling:
+
+| Mechanism | Where | Effect |
+|---|---|---|
+| **PREEMPT_RT kernel** (`6.12.109-bone-rt`, `/sys/kernel/realtime` = 1) | whole system | the kernel is preemptible almost everywhere; interrupt handlers run as prioritised threads, so latency is bounded |
+| `SCHED_FIFO` priority 80 | PID loop, PWM ramp | the control loop pre-empts every normal task |
+| Encoder IRQ thread at FIFO 90, `IRQF_NO_THREAD` handler | driver | edges are timestamped before anything else runs |
+| Absolute periodic wake-up, `clock_nanosleep(TIMER_ABSTIME)` | PID loop (50 ms) | no drift, delays never accumulate |
+| `mlockall`, no blocking I/O in the loop | PID loop, PWM ramp | no page faults; display and CSV logging go through a lock-free ring buffer |
+
+Result: the 50 ms PID loop wakes up at most **367 µs** late on the bench (< 1 % of the period), and cyclictest shows a **100 µs** worst case under heavy load with `SCHED_FIFO`, against **5.2 ms** with normal scheduling on the same kernel. This is real-time demonstrated by measurement (PREEMPT_RT), not a formally certified hard real-time RTOS.
 
 ## Key results
 
