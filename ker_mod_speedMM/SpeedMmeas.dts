@@ -1,0 +1,54 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * SpeedMmeas.dtbo - overlay du module speed_measure.ko
+ *
+ *   P9_11 = gpio0_30 : entree du codeur (ou PWM P9_14 reinjectee pour le test)
+ *   P8_10 = gpio2_4  : sortie basculee a chaque front montant detecte
+ *                      (a l'oscilloscope : latence d'interruption)
+ *
+ * Corrections par rapport a la version fournie :
+ *   - les proprietes GPIO doivent s'appeler "<nom>-gpios" et le meme <nom>
+ *     doit etre passe a devm_gpiod_get() dans le module : "inputcapture" et
+ *     "inputcaptureLED" (avant : gpios-in / gpios-out, jamais trouvees) ;
+ *   - ajout du pinmux des deux broches (mode 7 = GPIO), sinon on depend
+ *     du mode par defaut des pads ;
+ *   - trace dans /proc/device-tree/chosen/overlays/ pour verifier le chargement.
+ */
+
+&{/chosen} {
+	overlays {
+		SpeedMmeas = "P9_11 entree, P8_10 sortie";
+	};
+};
+
+&am33xx_pinmux {
+	speedm_pins: pinmux_speedm_pins {
+		pinctrl-single,pins = <
+			0x070 0x20 0x07	/* P9_11 gpmc_wait0 -> gpio0_30, entree, pull-down */
+			0x098 0x08 0x07	/* P8_10 gpmc_wen   -> gpio2_4,  sortie          */
+		>;
+	};
+};
+
+&{/} {
+	SpeedM_device {
+		compatible = "MP_emb,sm-pulse";
+		pinctrl-names = "default";
+		pinctrl-0 = <&speedm_pins>;
+		inputcapture-gpios = <&gpio0 30 0>;	/* P9_11 (GPIO 30) */
+		inputcaptureLED-gpios = <&gpio2 4 0>;	/* P8_10 (GPIO 68) */
+		status = "okay";
+	};
+};
+
+/*
+dtc -@ -I dts -O dtb -o SpeedMmeas.dtbo SpeedMmeas.dts      (ou : make dtbo)
+sudo cp SpeedMmeas.dtbo /boot/dtbs/$(uname -r)/overlays
+add:
+    uboot_overlay_addr6=SpeedMmeas.dtbo to /boot/uEnv.txt
+    reboot
+    verifier avec : ls -l /proc/device-tree/SpeedM_device
+                    cat /proc/device-tree/chosen/overlays/SpeedMmeas
+*/

@@ -1,0 +1,22 @@
+# kbuild
+*.o
+*.ko
+*.mod
+*.mod.c
+*.cmd
+.*.cmd
+*.symvers
+*.order
+.tmp_versions/
+*.dtbo
+# binaires
+moteur_pid/motor_pid
+test_pwm/pwm_ramp
+# bibliotheque du cours (non redistribuee)
+moteur_pid/customlib/lib/
+moteur_pid/customlib/include/
+# donnees de mesure generees
+*.dat
+mesure.txt
+moteur.csv
+cyc_*.txt
