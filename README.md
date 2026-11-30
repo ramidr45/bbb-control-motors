@@ -81,7 +81,9 @@ cat /proc/SpeedM_dev
 cd ../test_pwm && make && sudo ./pwm_ramp -n 5
 
 # PID loop on the motor bench (needs the course library, see moteur_pid/customlib)
-cd ../moteur_pid && make && sudo ./motor_pid -a 3 -l /tmp/moteur.csv
+cd ../moteur_pid && make
+sudo ./motor_pid -a 3 -o -l /tmp/bo.csv   # open loop: duty = inter_lin(setpoint), no feedback
+sudo ./motor_pid -a 3 -l /tmp/bf.csv      # closed loop: real-time PID
 ```
 
 The full step-by-step procedure, the troubleshooting table and the measurements are in [`docs/Guide_BBB_module_noyau_temps_reel.pdf`](docs/Guide_BBB_module_noyau_temps_reel.pdf).

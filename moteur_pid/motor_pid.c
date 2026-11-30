@@ -21,6 +21,8 @@
  *   -f N    filtrage de la consigne : moyenne de 4 lectures ADC puis filtre
  *           passe-bas de constante N periodes de boucle (defaut 4 = 200 ms ;
  *           -f 1 = pas de filtre)
+ *   -o      boucle OUVERTE : duty = inter_lin(consigne), sans PID ni retour de
+ *           mesure (la mesure est seulement affichee et journalisee, pour comparer)
  *   -m N    etalonnage : valeur adc lue en butee haute du potentiometre
  *           (defaut 4095). La course reelle [0, N] est ramenee a [0, 4095].
  *   -z N    zone morte : si adc < N, moteur arrete (duty 0). Defaut 100 ;
@@ -84,7 +86,7 @@ static atomic_int running = 1;
 static atomic_int stopped_by_safety;
 static volatile sig_atomic_t stop_req;
 
-static int adc_ch = 3, period_ms = 50, dt_in_us = 1, keep_b = 0, filt_n = 4, dead_adc = 100, adc_max = ADC_MAX;
+static int adc_ch = 3, period_ms = 50, dt_in_us = 1, keep_b = 0, filt_n = 4, dead_adc = 100, adc_max = ADC_MAX, open_loop = 0;
 static int adc_fd = -1, duty_fd = -1;
 static char pwm_dir_a[PATH_MAX], pwm_dir_b[PATH_MAX];
 static atomic_long lat_max_us, exec_max_us;
@@ -291,8 +293,13 @@ static void *control_thread(void *arg)
 		prev_ns = now_ns;
 		/* en zone morte (moteur volontairement arrete), le PID recoit une erreur
 		 * nulle : son integrale ne se charge pas pendant l'arret */
-		long duty = (long)pid_update(pwmC, adc_s < dead_adc ? pwmC : pwmM,
-					     dt_in_us ? dt_ns / 1000 : dt_ns);
+		long duty;
+
+		if (open_loop)
+			duty = pwmC;	/* boucle ouverte : la table seule, la mesure est ignoree */
+		else
+			duty = (long)pid_update(pwmC, adc_s < dead_adc ? pwmC : pwmM,
+						dt_in_us ? dt_ns / 1000 : dt_ns);
 
 		/* zone morte : potentiometre en butee basse -> arret du moteur.
 		 * (la table du prof commence a 2,16 ms = 21,6 % : sans cela le
@@ -363,7 +370,7 @@ int main(int argc, char **argv)
 	pthread_t th;
 	struct timespec t0, t;
 
-	while ((opt = getopt(argc, argv, "a:t:d:D:l:f:z:m:Bh")) != -1) {
+	while ((opt = getopt(argc, argv, "a:t:d:D:l:f:z:m:oBh")) != -1) {
 		switch (opt) {
 		case 'a': adc_ch = atoi(optarg); break;
 		case 't': period_ms = atoi(optarg); break;
@@ -374,9 +381,10 @@ int main(int argc, char **argv)
 		case 'f': filt_n = atoi(optarg); break;
 		case 'z': dead_adc = atoi(optarg); break;
 		case 'm': adc_max = atoi(optarg); break;
+		case 'o': open_loop = 1; break;
 		default:
 			fprintf(stderr, "usage : sudo %s [-a canal_adc] [-t periode_ms] [-d us|ns] "
-				"[-D duree_s] [-l journal.csv] [-f filtre] [-z zone_morte] [-m adc_max] [-B]\n", argv[0]);
+				"[-D duree_s] [-l journal.csv] [-f filtre] [-z zone_morte] [-m adc_max] [-o] [-B]\n", argv[0]);
 			return 1;
 		}
 	}
@@ -424,9 +432,13 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
-	printf("PID : KP=%lld KI=%lld KD=%lld, boucle %d ms, dt en %s, filtre %d, arret si adc < %d.\n"
-	       "Version 4, butee haute adc = %d. 'q' pour arreter.\n",
-	       (long long)KP, (long long)KI, (long long)KD, period_ms, dt_in_us ? "us" : "ns",
+	if (open_loop)
+		printf("BOUCLE OUVERTE : duty = inter_lin(consigne), mesure non utilisee. boucle %d ms.\n",
+		       period_ms);
+	else
+		printf("BOUCLE FERMEE, PID : KP=%lld KI=%lld KD=%lld, boucle %d ms, dt en %s.\n",
+		       (long long)KP, (long long)KI, (long long)KD, period_ms, dt_in_us ? "us" : "ns");
+	printf("Filtre %d, arret si adc < %d, butee haute adc = %d. Version 5. 'q' pour arreter.\n",
 	       filt_n, dead_adc, adc_max);
 	clock_gettime(CLOCK_MONOTONIC, &t0);
 
